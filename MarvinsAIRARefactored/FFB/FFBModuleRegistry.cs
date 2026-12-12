@@ -221,7 +221,8 @@ public static class FFBModuleRegistry
 			[
 				Knob( "Threshold", 0f, 50f, 30f, 1f, F.Number( 1, "TorqueUnits" ) ),
 				Knob( "Knee", 0f, 20f, 5f, 0.5f, F.Number( 1, "TorqueUnits" ) ),
-				Knob( "Ratio", 1f, 20f, 4f, 0.5f, F.Ratio )
+				Knob( "Ratio", 1f, 20f, 4f, 0.5f, F.Ratio ),
+				Switch( "ApplyToScaledTorque", false )
 			] ),
 
 			Descriptor( HighPassFilterType, 1, () => new HighPassFilterModule(), settings:
@@ -241,12 +242,14 @@ public static class FFBModuleRegistry
 				Knob( "Threshold", 0f, 1000f, 75f, 5f, F.Number( 0, "DeltaLimitUnits" ) ),
 				Knob( "Knee", 0f, 200f, 30f, 5f, F.Number( 0, "DeltaLimitUnits" ) ),
 				Knob( "Ratio", 1f, 20f, 3f, 0.5f, F.Ratio ),
-				Switch( "PeakMode", false )
+				Switch( "PeakMode", false ),
+				Switch( "ApplyToScaledTorque", false )
 			] ),
 
 			Descriptor( SlewLimiterType, 1, () => new SlewLimiterModule(), settings:
 			[
-				Knob( "Limit", 1f, 1500f, 360f, 10f, F.Number( 0, "DeltaLimitUnits" ) )
+				Knob( "Limit", 1f, 1500f, 360f, 10f, F.Number( 0, "DeltaLimitUnits" ) ),
+				Switch( "ApplyToScaledTorque", false )
 			] ),
 
 			Descriptor( AdaptiveSmootherType, 1, () => new AdaptiveSmootherModule(), settings:

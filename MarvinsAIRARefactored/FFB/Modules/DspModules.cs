@@ -159,6 +159,23 @@ public sealed class GainModule : FFBModule
 }
 
 /// <summary>
+/// Shared "Apply to scaled (strength adjusted) torque" switch for the SlewLimiter, SlewCompressor and Compressor.
+/// When on, the node's input is multiplied by k = WheelForce / MaxForce (the Strength setting) before its
+/// thresholds are evaluated, and its processed output is divided by k again, so the node's Nm settings apply to
+/// the torque the wheel is actually asked to produce while downstream modules still receive unscaled torque.
+/// When off, k is exactly 1 (multiplying and dividing by 1 is exact), so the output is bit-identical to before.
+/// </summary>
+internal static class ScaledTorque
+{
+	private const float MinimumMaxForce = 0.1f;   // same floor as FFBTickContext.WheelForce, so k stays finite
+
+	public static float Factor( in FFBTickContext ctx, float applySwitch )
+	{
+		return ( applySwitch != 0f ) ? ctx.WheelForce / MathF.Max( ctx.MaxForce, MinimumMaxForce ) : 1f;
+	}
+}
+
+/// <summary>
 /// True slew limiter: <c>y += clamp(x − y, ±Limit/360)</c> per tick, with Limit in honest Nm/s. Any signal
 /// whose slope stays under the limit passes through bit-exact (no lag, no attenuation); over-limit movement
 /// ramps at the maximum rate and always converges to the input — excess is delayed, never lost. Replaces the
@@ -170,6 +187,7 @@ public sealed class GainModule : FFBModule
 public sealed class SlewLimiterModule : FFBModule
 {
 	private const int Limit = 1;
+	private const int ApplyToScaledTorque = 2;
 
 	private const float TickRateHz = 360f;
 
@@ -186,7 +204,14 @@ public sealed class SlewLimiterModule : FFBModule
 
 	public override float Process( in FFBTickContext ctx, float inputA, float inputB )
 	{
-		_y += Math.Clamp( inputA - _y, -_perTickLimit, _perTickLimit );
+		// _y is stored unscaled (after dividing by k) so a Strength change mid-run doesn't step the output
+		var k = ScaledTorque.Factor( in ctx, _v[ ApplyToScaledTorque ] );
+
+		var y = _y * k;
+
+		y += Math.Clamp( inputA * k - y, -_perTickLimit, _perTickLimit );
+
+		_y = y / k;
 
 		return _y;
 	}
@@ -212,6 +237,7 @@ public sealed class SlewCompressorModule : FFBModule
 	private const int Knee = 2;
 	private const int Ratio = 3;
 	private const int PeakMode = 4;
+	private const int ApplyToScaledTorque = 5;
 
 	private const float TickRateHz = 360f;
 
@@ -237,20 +263,29 @@ public sealed class SlewCompressorModule : FFBModule
 
 	public override float Process( in FFBTickContext ctx, float inputA, float inputB )
 	{
-		if ( ( _v[ PeakMode ] != 0f ) && ( MathF.Abs( inputA ) < MathF.Abs( _lastInput ) ) && ( _lastInput != 0f ) )
+		// _y and _lastInput are stored unscaled (after dividing by k) so a Strength change mid-run doesn't step
+		// the output; they are scaled by the current k for this tick's evaluation
+		var k = ScaledTorque.Factor( in ctx, _v[ ApplyToScaledTorque ] );
+
+		var input = inputA * k;
+		var lastInput = _lastInput * k;
+		var y = _y * k;
+
+		if ( ( _v[ PeakMode ] != 0f ) && ( MathF.Abs( input ) < MathF.Abs( lastInput ) ) && ( lastInput != 0f ) )
 		{
 			// falling peak: ride the input down proportionally; take the blended target only while it stays
 			// inside the current output (old Multi peak-hold logic, un-normalized — the math is scale-invariant)
-			var targetScaled = _y * inputA / _lastInput;
-			var targetBlended = 0.5f * targetScaled + 0.5f * inputA;
+			var targetScaled = y * input / lastInput;
+			var targetBlended = 0.5f * targetScaled + 0.5f * input;
 
-			_y = MathF.Abs( targetBlended ) < MathF.Abs( _y ) ? targetBlended : targetScaled;
+			y = MathF.Abs( targetBlended ) < MathF.Abs( y ) ? targetBlended : targetScaled;
 		}
 		else
 		{
-			_y += MathZ.Compression( inputA - _y, _rate, _perTickThreshold, _perTickKnee );
+			y += MathZ.Compression( input - y, _rate, _perTickThreshold, _perTickKnee );
 		}
 
+		_y = y / k;
 		_lastInput = inputA;
 
 		return _y;
@@ -269,6 +304,7 @@ public sealed class CompressorModule : FFBModule
 	private const int Threshold = 1;
 	private const int Knee = 2;
 	private const int Ratio = 3;
+	private const int ApplyToScaledTorque = 4;
 
 	private float _rate;
 
@@ -281,7 +317,9 @@ public sealed class CompressorModule : FFBModule
 
 	public override float Process( in FFBTickContext ctx, float inputA, float inputB )
 	{
-		return MathZ.Compression( inputA, _rate, _v[ Threshold ], _v[ Knee ] );
+		var k = ScaledTorque.Factor( in ctx, _v[ ApplyToScaledTorque ] );
+
+		return MathZ.Compression( inputA * k, _rate, _v[ Threshold ], _v[ Knee ] ) / k;
 	}
 }
 

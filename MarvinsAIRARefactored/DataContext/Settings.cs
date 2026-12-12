@@ -1364,7 +1364,6 @@ public partial class Settings : INotifyPropertyChanged
 			return false;
 		}
 
-		var maxForce = MathF.Max( RacingWheelMaxForce, 1f );
 		var baselineContext = new Context();
 		var migratedValueCount = 0;
 		var migratedBucketCount = 0;
@@ -1381,7 +1380,7 @@ public partial class Settings : INotifyPropertyChanged
 
 				var writes = new List<LegacyFFBWrite>();
 
-				CollectLegacyAlgorithmValues( contextSettings, maxForce, writes );
+				CollectLegacyAlgorithmValues( contextSettings, wheelForce, writes );
 
 				foreach ( var graph in builtInGraphs )
 				{
@@ -1420,7 +1419,11 @@ public partial class Settings : INotifyPropertyChanged
 		return migratedValueCount > 0;
 	}
 
-	private void CollectLegacyAlgorithmValues( ContextSettings contextSettings, float maxForce, List<LegacyFFBWrite> writes )
+	// The old slew / total / torque compression settings were fractions of max force, evaluated on the normalized
+	// (input / MaxForce) torque. Their migrated nodes turn on ApplyToScaledTorque, which evaluates input × WheelForce /
+	// MaxForce, so the fractions convert to Nm through this profile's wheel force — matching the old behavior at any
+	// Strength rather than only at the max force in effect when the migration ran.
+	private void CollectLegacyAlgorithmValues( ContextSettings contextSettings, float wheelForce, List<LegacyFFBWrite> writes )
 	{
 		var graphName = LegacyAlgorithmGraphName( contextSettings.RacingWheelAlgorithm );
 
@@ -1474,7 +1477,8 @@ public partial class Settings : INotifyPropertyChanged
 				if ( slewThresholdChanged || slewRateChanged || totalThresholdChanged || totalRateChanged )
 				{
 					// old slew threshold was a fraction of max force per second; the old corner was hard (no knee)
-					Add( FFBModuleRegistry.SlewCompressorType, "Threshold", contextSettings.RacingWheelSlewCompressionThreshold * maxForce );
+					Add( FFBModuleRegistry.SlewCompressorType, "ApplyToScaledTorque", 1f );
+					Add( FFBModuleRegistry.SlewCompressorType, "Threshold", contextSettings.RacingWheelSlewCompressionThreshold * wheelForce );
 					Add( FFBModuleRegistry.SlewCompressorType, "Ratio", LegacyRateToRatio( contextSettings.RacingWheelSlewCompressionRate ) );
 					Add( FFBModuleRegistry.SlewCompressorType, "Knee", 0f );
 					Add( FFBModuleRegistry.SlewCompressorType, "PeakMode", 0f );
@@ -1483,8 +1487,9 @@ public partial class Settings : INotifyPropertyChanged
 					if ( contextSettings.RacingWheelTotalCompressionRate > 0f )
 					{
 						Add( FFBModuleRegistry.CompressorType, "Enabled", 1f );
-						Add( FFBModuleRegistry.CompressorType, "Threshold", contextSettings.RacingWheelTotalCompressionThreshold * maxForce );
-						Add( FFBModuleRegistry.CompressorType, "Knee", contextSettings.RacingWheelTotalCompressionThreshold * maxForce );
+						Add( FFBModuleRegistry.CompressorType, "ApplyToScaledTorque", 1f );
+						Add( FFBModuleRegistry.CompressorType, "Threshold", contextSettings.RacingWheelTotalCompressionThreshold * wheelForce );
+						Add( FFBModuleRegistry.CompressorType, "Knee", contextSettings.RacingWheelTotalCompressionThreshold * wheelForce );
 						Add( FFBModuleRegistry.CompressorType, "Ratio", LegacyRateToRatio( contextSettings.RacingWheelTotalCompressionRate ) );
 					}
 					else
@@ -1507,8 +1512,9 @@ public partial class Settings : INotifyPropertyChanged
 					{
 						Add( FFBModuleRegistry.CompressorType, "Enabled", 1f );
 						Add( FFBModuleRegistry.CompressorType, "Ratio", LegacyRateToRatio( MathF.Min( 2f * amount, 0.75f ) ) );
-						Add( FFBModuleRegistry.CompressorType, "Threshold", ( 1f - 0.75f * amount ) * maxForce );
-						Add( FFBModuleRegistry.CompressorType, "Knee", MathF.Min( amount, 0.5f ) * maxForce );
+						Add( FFBModuleRegistry.CompressorType, "ApplyToScaledTorque", 1f );
+						Add( FFBModuleRegistry.CompressorType, "Threshold", ( 1f - 0.75f * amount ) * wheelForce );
+						Add( FFBModuleRegistry.CompressorType, "Knee", MathF.Min( amount, 0.5f ) * wheelForce );
 					}
 					else
 					{
@@ -1525,9 +1531,10 @@ public partial class Settings : INotifyPropertyChanged
 					if ( amount > 0f )
 					{
 						Add( FFBModuleRegistry.SlewCompressorType, "Enabled", 1f );
-						Add( FFBModuleRegistry.SlewCompressorType, "Threshold", ( 0.01f - 0.0095f * amount ) * 500f * maxForce );
+						Add( FFBModuleRegistry.SlewCompressorType, "ApplyToScaledTorque", 1f );
+						Add( FFBModuleRegistry.SlewCompressorType, "Threshold", ( 0.01f - 0.0095f * amount ) * 500f * wheelForce );
 						Add( FFBModuleRegistry.SlewCompressorType, "Ratio", LegacyRateToRatio( MathF.Min( MathF.Pow( amount, 0.55f ), 0.9f ) ) );
-						Add( FFBModuleRegistry.SlewCompressorType, "Knee", 0.0025f * 500f * maxForce );
+						Add( FFBModuleRegistry.SlewCompressorType, "Knee", 0.0025f * 500f * wheelForce );
 						Add( FFBModuleRegistry.SlewCompressorType, "PeakMode", contextSettings.RacingWheelMultiEnableSlewPeakMode ? 1f : 0f );
 					}
 					else

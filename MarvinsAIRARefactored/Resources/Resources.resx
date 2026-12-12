@@ -2009,6 +2009,9 @@
   <data name="FFBSettingPeakMode" xml:space="preserve">
     <value>Peak mode</value>
   </data>
+  <data name="FFBSettingApplyToScaledTorque" xml:space="preserve">
+    <value>Apply to scaled (strength adjusted) torque</value>
+  </data>
   <data name="FFBSettingAmount" xml:space="preserve">
     <value>Amount</value>
   </data>
@@ -2298,13 +2301,13 @@
     <value>Crossfades between two signals — 0% is all input A, 100% is all input B.</value>
   </data>
   <data name="FFBModuleDescriptionSlewLimiter" xml:space="preserve">
-    <value>Caps how fast the signal can change — anything under the limit passes untouched, faster movement is slowed down.</value>
+    <value>Caps how fast the signal can change — anything under the limit passes untouched, faster movement is slowed down. Optionally evaluated on the scaled (strength adjusted) torque.</value>
   </data>
   <data name="FFBModuleDescriptionSlewCompressor" xml:space="preserve">
-    <value>Squeezes fast signal changes instead of hard-limiting them — slow movement passes untouched.</value>
+    <value>Squeezes fast signal changes instead of hard-limiting them — slow movement passes untouched. Optionally evaluated on the scaled (strength adjusted) torque.</value>
   </data>
   <data name="FFBModuleDescriptionCompressor" xml:space="preserve">
-    <value>Squeezes the signal above a threshold, keeping peaks under control without hard clipping.</value>
+    <value>Squeezes the signal above a threshold, keeping peaks under control without hard clipping. Optionally evaluated on the scaled (strength adjusted) torque.</value>
   </data>
   <data name="FFBModuleDescriptionTransientEnhancer" xml:space="preserve">
     <value>Extracts the fast detail and emphasizes attacks — bumps and curbs pop without boosting the decay.</value>
